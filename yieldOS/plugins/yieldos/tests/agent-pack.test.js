@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 const agentPack = require('../scripts/agent-pack-command');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
+const DEFAULTS = require(path.join(PLUGIN_ROOT, 'config', 'defaults.json'));
 const FIXTURE_PACK = path.join(__dirname, 'fixtures', 'yield.agent-pack.yaml');
 
 function tmpProject() {
@@ -183,7 +184,7 @@ oracles:
   const lock = JSON.parse(lockFile.content);
 
   assert.equal(result.exitCode, 0);
-  assert.equal(lock.base_policy_manifest_sha256, 'sha256:779a1edd7a20b20c2b4cb7a0b4f7aa81642ee3b0b064099c0726f36a3f3e0731');
+  assert.equal(lock.base_policy_manifest_sha256, DEFAULTS.policy.manifest_sha256);
   assert.equal(lock.org_overlay_sha256.startsWith('sha256:'), true);
   assert.equal(lock.effective_mode, 'enterprise');
   assert.deepEqual(lock.required_oracles, ['agent-pack-lock']);

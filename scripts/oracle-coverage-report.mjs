@@ -60,6 +60,7 @@ function buildCoverageReport() {
     summary: {
       total_contracts: contracts.length,
       by_status: countBy(contracts.map((item) => item.status)),
+      by_product_status: countBy(contracts.map((item) => item.contract_status)),
       by_kind: countBy(contracts.map((item) => item.kind)),
     },
     runnable_oracles: registry.listOracles().map((oracle) => ({

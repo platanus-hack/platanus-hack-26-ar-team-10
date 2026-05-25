@@ -14,6 +14,11 @@ test('oracle coverage report labels benchmarked, active, and contract-only cases
 
   assert.equal(report.version, 1);
   assert.equal(report.summary.total_contracts, report.oracle_contracts.length);
+  assert.deepEqual(report.summary.by_product_status, {
+    'active-demo': 1,
+    'contract-only': 33,
+    'active-adapter': 4,
+  });
   assert.equal(report.runnable_oracles.some((oracle) => oracle.id === 'code-audit-state'), true);
   assert.equal(byId.get('hardcoded-secret').status, 'benchmarked');
   assert.equal(byId.get('sensitive-logging').status, 'benchmarked');

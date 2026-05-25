@@ -65,6 +65,19 @@ test('doctor reports org overlay hash and enterprise effective mode', () => {
   assert.match(result.message, /org overlay: sha256:/);
 });
 
+test('doctor --next reports exact first-run actions without overclaiming', () => {
+  const root = tmpRepo();
+  const result = doctor.runDoctor(root, ['--next'], { pluginRoot: PLUGIN_ROOT, env: { PATH: '' } });
+
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /Next actions:/);
+  assert.match(result.message, /yieldos-git-hooks install/);
+  assert.match(result.message, /yieldos-config init --write/);
+  assert.match(result.message, /yieldos-audit setup --check/);
+  assert.match(result.message, /audit unavailable until setup/);
+  assert.doesNotMatch(result.message, /protected everywhere|universal enforcement/i);
+});
+
 test('doctor command markdown and executable are registered', () => {
   const command = fs.readFileSync(path.join(PLUGIN_ROOT, 'commands', 'doctor.md'), 'utf8');
   const mode = fs.statSync(path.join(PLUGIN_ROOT, 'bin', 'yieldos-doctor')).mode;

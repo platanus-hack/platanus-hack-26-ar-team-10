@@ -144,8 +144,11 @@ async function audit(projectRoot, parent, policy, opts = {}) {
   if (!manager || deps.length === 0) {
     return { complete: true, whitelisted: [], aged: [], downgraded: [], denylisted: [], cves: [] };
   }
-  const allowSet = new Set((policy.allowlist?.entries || []).map((e) => e.key));
-  const denySet = new Set((policy.denylist?.entries || []).map((e) => e.key));
+  const lists = normalizePolicyLists(policy);
+  const allowSet = new Set((lists.allowlist.entries || []).map((e) => e.key));
+  const denySet = new Set((lists.denylist.entries || []).map((e) => e.key));
+  const getPublishDate = opts.fetchPublishDate || fetchPublishDate;
+  const getLastVersionWithMinAge = opts.findLastVersionWithMinAge || findLastVersionWithMinAge;
 
   const audit = {
     complete: true,
@@ -173,13 +176,13 @@ async function audit(projectRoot, parent, policy, opts = {}) {
       continue;
     }
 
-    const releasedAt = await fetchPublishDate(manager, dep.name, dep.version);
+    const releasedAt = await getPublishDate(manager, dep.name, dep.version);
     if (releasedAt) {
       const ageDays = (Date.now() - releasedAt.getTime()) / 86400000;
       if (ageDays >= minAgeDays) {
         audit.aged.push(`${dep.name}@${dep.version}`);
       } else {
-        const olderVersion = await findLastVersionWithMinAge(manager, dep.name, minAgeDays);
+        const olderVersion = await getLastVersionWithMinAge(manager, dep.name, minAgeDays);
         audit.downgraded.push({ name: dep.name, from: dep.version, to: olderVersion });
         audit.complete = false;
       }
@@ -200,4 +203,17 @@ async function audit(projectRoot, parent, policy, opts = {}) {
   return audit;
 }
 
-module.exports = { audit, listAllTransitives, fetchPublishDate, findLastVersionWithMinAge };
+function normalizePolicyLists(policy = {}) {
+  return {
+    allowlist: policy.allowlist || policy['allowlist.json'] || { entries: [] },
+    denylist: policy.denylist || policy['denylist.json'] || { entries: [] },
+  };
+}
+
+module.exports = {
+  audit,
+  fetchPublishDate,
+  findLastVersionWithMinAge,
+  listAllTransitives,
+  normalizePolicyLists,
+};

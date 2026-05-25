@@ -8,10 +8,7 @@ const SOURCE_DIR = path.join(REPO_ROOT, 'yieldOS/plugins/yieldos');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'dist/yieldos-plugin');
 
 const EXCLUDED_PATHS = new Set([
-  'bin/yieldos-oracle-demo',
-  'commands/oracle-demo.md',
   'scripts/oracles/bench.js',
-  'scripts/oracles/demo-command.js',
 ]);
 
 const EXCLUDED_DIRS = new Set([
@@ -67,7 +64,7 @@ function usage() {
   return [
     'Usage: node scripts/build-plugin-package.mjs [--out dist/yieldos-plugin]',
     '',
-    'Builds the installable yieldOS plugin runtime without tests, fixtures, demos, or benchmark-only files.',
+    'Builds the installable yieldOS plugin runtime without tests, fixture directories, or benchmark-only files.',
   ].join('\n');
 }
 

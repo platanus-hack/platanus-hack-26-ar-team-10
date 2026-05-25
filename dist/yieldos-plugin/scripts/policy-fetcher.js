@@ -59,11 +59,32 @@ function fetchUrl(url, timeoutMs = 5000) {
   });
 }
 
-function buildUrl(file) {
-  return DEFAULTS.policy.raw_url_template
-    .replace('{repo}', DEFAULTS.policy.repo)
-    .replace('{branch}', DEFAULTS.policy.branch)
-    .replace('{path}', DEFAULTS.policy.path)
+function resolvePolicyOrigin({ env = process.env, defaults = DEFAULTS.policy } = {}) {
+  const origin = {
+    repo: env.YIELDOS_POLICY_REPO || defaults.fetch_repo || defaults.repo,
+    branch: env.YIELDOS_POLICY_BRANCH || defaults.branch,
+    path: env.YIELDOS_POLICY_PATH || defaults.path,
+    rawUrlTemplate: env.YIELDOS_POLICY_RAW_URL_TEMPLATE || defaults.raw_url_template,
+  };
+  validateOriginPart('repo', origin.repo);
+  validateOriginPart('branch', origin.branch);
+  validateOriginPart('path', origin.path);
+  if (!origin.rawUrlTemplate.includes('{file}')) throw new Error('invalid policy origin: raw URL template must include {file}');
+  return origin;
+}
+
+function validateOriginPart(label, value) {
+  const text = String(value || '');
+  if (!text || /\s/.test(text) || text.includes('..') || /[?#\\]/.test(text) || text.startsWith('/') || text.endsWith('/')) {
+    throw new Error(`invalid policy origin: ${label}`);
+  }
+}
+
+function buildUrl(file, origin = resolvePolicyOrigin()) {
+  return origin.rawUrlTemplate
+    .replace('{repo}', origin.repo)
+    .replace('{branch}', origin.branch)
+    .replace('{path}', origin.path)
     .replace('{file}', file);
 }
 
@@ -72,7 +93,8 @@ async function refreshBundleFromOrigin({
   files = DEFAULTS.policy.files,
   manifestFile = MANIFEST_FILE,
   expectedManifestSha256 = EXPECTED_MANIFEST_SHA256,
-  fetchText = async (file) => fetchUrl(buildUrl(file)),
+  origin = resolvePolicyOrigin(),
+  fetchText = async (file) => fetchUrl(buildUrl(file, origin)),
 } = {}) {
   const parent = path.dirname(runtimeDir);
   ensureDir(parent);
@@ -172,7 +194,9 @@ async function getPolicy({ forceRefresh = false } = {}) {
 }
 
 module.exports = {
+  buildUrl,
   getPolicy,
+  resolvePolicyOrigin,
   refreshFromOrigin,
   refreshBundleFromOrigin,
   loadFromPolicyDirectory,

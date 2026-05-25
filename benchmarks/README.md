@@ -116,9 +116,10 @@ The visual dashboard is a standalone HTML file generated from the local-review J
 
 ### `oracle-coverage-2026-05-09.json`
 
-- Oracle contracts: 35 total.
-- Status: 11 benchmarked, 3 active-adapter, 21 contract-only.
-- Kinds: 4 `cdsc-http`, 20 `static-diff`, 2 `dependency-policy`, 2 `instruction-policy`, 7 `agent-permission`.
+- Oracle contracts: 38 total.
+- Product status in the live v0.15 catalog: 4 active-adapter, 1 active-demo, 33 contract-only.
+- The checked-in report also tracks benchmark evidence labels such as `benchmarked`; those labels are evidence coverage, not product status.
+- Kinds: 4 `cdsc-http`, 20 `static-diff`, 2 `dependency-policy`, 1 `mcp-contract`, 1 `tenant-contract`, 1 `data-integrity-contract`, 2 `instruction-policy`, 7 `agent-permission`.
 
 ### `real-repo-benchmark-public-local-review-2026-05-10.json`
 

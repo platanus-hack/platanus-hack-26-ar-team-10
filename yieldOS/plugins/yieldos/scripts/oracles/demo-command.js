@@ -58,12 +58,14 @@ async function runDemo(argv = process.argv.slice(2), options = {}) {
   };
 }
 
-function prepareDemoProject(root) {
-  if (!fs.existsSync(FIXTURE_ROOT)) {
-    throw new Error('yieldOS oracle demo fixtures are not included in this plugin package. Use the repository examples/oracle-demo fixture or set YIELDOS_ORACLE_DEMO_FIXTURE_ROOT.');
-  }
+function prepareDemoProject(root, options = {}) {
+  const fixtureRoot = options.fixtureRoot || FIXTURE_ROOT;
   fs.mkdirSync(path.join(root, 'security/oracles/missing-auth-demo'), { recursive: true });
-  fs.cpSync(FIXTURE_ROOT, path.join(root, 'fixture'), { recursive: true });
+  if (fs.existsSync(fixtureRoot)) {
+    fs.cpSync(fixtureRoot, path.join(root, 'fixture'), { recursive: true });
+  } else {
+    writeEmbeddedFixture(path.join(root, 'fixture'));
+  }
   const sourceText = fs.readFileSync(path.join(root, 'fixture', 'vulnerable-source.js'), 'utf8');
   const contract = {
     version: '0.1',
@@ -87,12 +89,201 @@ function prepareDemoProject(root) {
     request: { method: 'GET', path: '/admin/users', headers: {} },
     expect: { status: [401, 403] },
   };
-  const runtime = JSON.parse(fs.readFileSync(path.join(FIXTURE_ROOT, 'yieldos.oracle-runtime.json'), 'utf8'));
+  const runtimePath = path.join(fixtureRoot, 'yieldos.oracle-runtime.json');
+  const runtime = fs.existsSync(runtimePath) ? JSON.parse(fs.readFileSync(runtimePath, 'utf8')) : embeddedRuntime();
   runtime.baseline.cwd = 'fixture';
   runtime.fixed.cwd = 'fixture';
   fs.writeFileSync(path.join(root, 'security/oracles/missing-auth-demo/contract.json'), `${JSON.stringify(contract, null, 2)}\n`);
   fs.writeFileSync(path.join(root, 'security/oracles/missing-auth-demo/replay.json'), `${JSON.stringify(replay, null, 2)}\n`);
   fs.writeFileSync(path.join(root, 'yieldos.oracle-runtime.json'), `${JSON.stringify(runtime, null, 2)}\n`);
+}
+
+function writeEmbeddedFixture(target) {
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(path.join(target, 'vulnerable-server.js'), `${embeddedVulnerableServer()}\n`);
+  fs.writeFileSync(path.join(target, 'fixed-server.js'), `${embeddedFixedServer()}\n`);
+  fs.writeFileSync(path.join(target, 'vulnerable-source.js'), `${embeddedVulnerableSource()}\n`);
+  fs.writeFileSync(path.join(target, 'server-source.js'), `${embeddedFixedSource()}\n`);
+  fs.writeFileSync(path.join(target, 'yieldos.oracle-runtime.json'), `${JSON.stringify(embeddedRuntime(), null, 2)}\n`);
+}
+
+function embeddedRuntime() {
+  return {
+    version: '0.1',
+    baseline: {
+      cwd: 'fixture',
+      command: '${NODE}',
+      args: ['vulnerable-server.js'],
+      source_file: 'vulnerable-server.js',
+      health_url: 'http://127.0.0.1:${PORT}/healthz',
+      base_url: 'http://127.0.0.1:${PORT}',
+      ready_timeout_ms: 10000,
+      request_timeout_ms: 5000,
+      env_allowlist: ['NODE_ENV', 'PORT'],
+    },
+    fixed: {
+      cwd: 'fixture',
+      command: '${NODE}',
+      args: ['server-source.js'],
+      source_file: 'server-source.js',
+      health_url: 'http://127.0.0.1:${PORT}/healthz',
+      base_url: 'http://127.0.0.1:${PORT}',
+      ready_timeout_ms: 10000,
+      request_timeout_ms: 5000,
+      env_allowlist: ['NODE_ENV', 'PORT'],
+    },
+  };
+}
+
+function embeddedVulnerableServer() {
+  return [
+    "'use strict';",
+    '',
+    "const http = require('node:http');",
+    '',
+    'const port = Number(process.env.PORT || 0);',
+    "const users = [{ id: 1, email: 'admin@example.com' }];",
+    '',
+    'const server = http.createServer((req, res) => {',
+    "  if (req.url === '/healthz') {",
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify({ ok: true }));',
+    '    return;',
+    '  }',
+    "  if (req.method === 'GET' && req.url === '/admin/users') {",
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify(users));',
+    '    return;',
+    '  }',
+    '  res.writeHead(404);',
+    "  res.end('not found');",
+    '});',
+    '',
+    "server.listen(port, '127.0.0.1');",
+  ].join('\n');
+}
+
+function embeddedFixedServer() {
+  return [
+    "'use strict';",
+    '',
+    "const http = require('node:http');",
+    '',
+    'const port = Number(process.env.PORT || 0);',
+    "const users = [{ id: 1, email: 'admin@example.com' }];",
+    '',
+    'function requireAuth(req, res) {',
+    "  if (req.headers.authorization === 'Bearer demo-token') return true;",
+    "  res.writeHead(401, { 'content-type': 'application/json' });",
+    "  res.end(JSON.stringify({ error: 'unauthorized' }));",
+    '  return false;',
+    '}',
+    '',
+    'const server = http.createServer((req, res) => {',
+    "  if (req.url === '/healthz') {",
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify({ ok: true }));',
+    '    return;',
+    '  }',
+    "  if (req.method === 'GET' && req.url === '/admin/users') {",
+    '    if (!requireAuth(req, res)) return;',
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify(users));',
+    '    return;',
+    '  }',
+    '  res.writeHead(404);',
+    "  res.end('not found');",
+    '});',
+    '',
+    "server.listen(port, '127.0.0.1');",
+  ].join('\n');
+}
+
+function embeddedVulnerableSource() {
+  return [
+    "'use strict';",
+    '',
+    "const users = [{ id: 1, email: 'admin@example.com' }];",
+    'const app = {',
+    '  get(route, handler) {',
+    '    return { route, handler };',
+    '  },',
+    '};',
+    '',
+    "app.get('/admin/users', (req, res) => res.json(users));",
+    '',
+    'module.exports = app;',
+  ].join('\n');
+}
+
+function embeddedFixedSource() {
+  return [
+    "'use strict';",
+    '',
+    "const http = require('node:http');",
+    '',
+    'const port = Number(process.env.PORT || 0);',
+    "const users = [{ id: 1, email: 'admin@example.com' }];",
+    'const routes = [];',
+    'const app = {',
+    '  get(route, ...handlers) {',
+    "    routes.push({ method: 'GET', route, handlers });",
+    '  },',
+    '};',
+    '',
+    'function requireAuth(req, res, next) {',
+    "  if (req.headers.authorization === 'Bearer demo-token') {",
+    '    next();',
+    '    return;',
+    '  }',
+    "  res.writeHead(401, { 'content-type': 'application/json' });",
+    "  res.end(JSON.stringify({ error: 'unauthorized' }));",
+    '}',
+    '',
+    "app.get('/admin/users', requireAuth, (req, res) => res.json(users));",
+    '',
+    'function withJson(res) {',
+    '  res.json = (value) => {',
+    '    if (res.writableEnded) return;',
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify(value));',
+    '  };',
+    '  return res;',
+    '}',
+    '',
+    'function runHandlers(handlers, req, res) {',
+    '  let index = 0;',
+    '  const next = () => {',
+    '    const handler = handlers[index];',
+    '    index += 1;',
+    '    if (!handler || res.writableEnded) return;',
+    '    if (handler.length >= 3) handler(req, res, next);',
+    '    else handler(req, res);',
+    '  };',
+    '  next();',
+    '}',
+    '',
+    'const server = http.createServer((req, res) => {',
+    "  if (req.url === '/healthz') {",
+    "    res.writeHead(200, { 'content-type': 'application/json' });",
+    '    res.end(JSON.stringify({ ok: true }));',
+    '    return;',
+    '  }',
+    '',
+    '  const route = routes.find((item) => item.method === req.method && item.route === req.url);',
+    '  if (route) {',
+    '    runHandlers(route.handlers, req, withJson(res));',
+    '    return;',
+    '  }',
+    '',
+    '  res.writeHead(404);',
+    "  res.end('not found');",
+    '});',
+    '',
+    "server.listen(port, '127.0.0.1');",
+    '',
+    'module.exports = app;',
+  ].join('\n');
 }
 
 function renderDemo(root, result, options = {}) {
@@ -179,6 +370,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  embeddedRuntime,
   parseArgs,
   prepareDemoProject,
   renderDemo,

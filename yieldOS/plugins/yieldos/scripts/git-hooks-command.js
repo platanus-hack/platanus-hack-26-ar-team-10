@@ -76,11 +76,49 @@ function runGitHooksCommand(projectRoot = process.cwd(), argv = process.argv.sli
 
   try {
     if (parsed.command === 'install') return installHooks(repo, parsed, pluginRoot);
+    if (parsed.command === 'status') return statusResult(repo);
     if (parsed.command === 'run') return runHook(repo, parsed.hookName, pluginRoot, options);
     return { exitCode: 2, message: `yieldOS git-hooks error: unknown command: ${parsed.command}` };
   } catch (err) {
     return { exitCode: 2, message: `yieldOS git-hooks error: ${err.message}` };
   }
+}
+
+function statusResult(repo) {
+  return { exitCode: 0, message: renderHookStatus(statusHooks(repo)) };
+}
+
+function statusHooks(repo) {
+  let root;
+  let hooksDir;
+  try {
+    root = resolveRepoRoot(repo);
+    hooksDir = resolveHooksDir(root);
+  } catch (_) {
+    return { state: 'not a git repo', missing: [], unmanaged: [] };
+  }
+
+  const missing = [];
+  const unmanaged = [];
+  for (const hookName of DEFAULT_HOOKS) {
+    const hookPath = path.join(hooksDir, hookName);
+    if (!fs.existsSync(hookPath)) {
+      missing.push(hookName);
+      continue;
+    }
+    const content = fs.readFileSync(hookPath, 'utf8');
+    if (!content.includes(HOOK_MARKER)) unmanaged.push(hookName);
+  }
+  const state = unmanaged.length > 0 ? 'unmanaged' : missing.length > 0 ? 'not installed' : 'installed';
+  return { state, missing, unmanaged, repoRoot: root };
+}
+
+function renderHookStatus(status) {
+  const lines = [`yieldOS git hooks: ${status.state}`];
+  if (status.missing.length > 0) lines.push(`missing: ${status.missing.join(', ')}`);
+  if (status.unmanaged.length > 0) lines.push(`unmanaged: ${status.unmanaged.join(', ')}`);
+  if (status.repoRoot) lines.push(`repo: ${status.repoRoot}`);
+  return lines.join('\n');
 }
 
 function installHooks(repo, parsed, pluginRoot) {
@@ -177,6 +215,7 @@ function usage() {
   return [
     'Usage:',
     '  yieldos-git-hooks install [--repo <path>] [--hook pre-commit|pre-push] [--force]',
+    '  yieldos-git-hooks status [--repo <path>]',
     '  yieldos-git-hooks run pre-commit|pre-push',
     '',
     'Installs native Git hooks so Codex, shells, and other non-Claude hosts hit yieldOS before commit/push.',
@@ -200,7 +239,9 @@ module.exports = {
   HOOK_MARKER,
   parseArgs,
   renderHook,
+  renderHookStatus,
   runGitHooksCommand,
   runHook,
+  statusHooks,
   usage,
 };

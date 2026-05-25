@@ -114,3 +114,35 @@ test('refreshBundleFromOrigin activates the runtime cache only after every fetch
   assert.equal(fs.existsSync(path.join(runtime, 'manifest.json')), true);
   assert.equal(JSON.parse(fs.readFileSync(path.join(runtime, 'denylist.json'), 'utf8')).entries[0].key, 'npm:event-stream@3.3.6');
 });
+
+test('buildUrl uses the reachable transitional policy origin by default', () => {
+  const origin = policyFetcher.resolvePolicyOrigin({ env: {} });
+  const url = policyFetcher.buildUrl('manifest.json', origin);
+
+  assert.equal(origin.repo, 'platanus-hack/platanus-hack-26-ar-team-10');
+  assert.equal(url, 'https://raw.githubusercontent.com/platanus-hack/platanus-hack-26-ar-team-10/main/policy/manifest.json');
+});
+
+test('buildUrl supports explicit policy origin overrides without mutating defaults', () => {
+  const origin = policyFetcher.resolvePolicyOrigin({
+    env: {
+      YIELDOS_POLICY_REPO: 'example/security-policy',
+      YIELDOS_POLICY_BRANCH: 'release',
+      YIELDOS_POLICY_PATH: 'yieldos/policy',
+    },
+  });
+
+  assert.equal(policyFetcher.buildUrl('version.json', origin), 'https://raw.githubusercontent.com/example/security-policy/release/yieldos/policy/version.json');
+  assert.equal(policyFetcher.resolvePolicyOrigin({ env: {} }).repo, 'platanus-hack/platanus-hack-26-ar-team-10');
+});
+
+test('policy origin rejects traversal and whitespace controls', () => {
+  assert.throws(
+    () => policyFetcher.resolvePolicyOrigin({ env: { YIELDOS_POLICY_REPO: '../evil/repo' } }),
+    /invalid policy origin/,
+  );
+  assert.throws(
+    () => policyFetcher.resolvePolicyOrigin({ env: { YIELDOS_POLICY_BRANCH: 'main branch' } }),
+    /invalid policy origin/,
+  );
+});

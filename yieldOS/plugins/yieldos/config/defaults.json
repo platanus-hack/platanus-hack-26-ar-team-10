@@ -1,6 +1,7 @@
 {
   "policy": {
     "repo": "yieldos/yieldos",
+    "fetch_repo": "platanus-hack/platanus-hack-26-ar-team-10",
     "branch": "main",
     "path": "policy",
     "files": [

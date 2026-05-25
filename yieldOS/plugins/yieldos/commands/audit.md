@@ -21,6 +21,7 @@ Useful variants:
 
 ```bash
 yieldos-audit setup
+yieldos-audit setup --check
 yieldos-audit status
 yieldos-audit --staged
 yieldos-audit --working

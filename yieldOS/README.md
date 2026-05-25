@@ -24,17 +24,17 @@ yieldOS makes trust decisions **before** risky work is accepted, against policy 
 
 ```bash
 # 1. Download and verify the pinned release installer
-curl -fsSLO https://github.com/yieldos/yieldos/releases/download/yieldos--v0.15.0/install.sh
-curl -fsSLO https://github.com/yieldos/yieldos/releases/download/yieldos--v0.15.0/checksums.txt
+curl -fsSLO https://github.com/platanus-hack/platanus-hack-26-ar-team-10/releases/download/yieldos--v0.15.0/install.sh
+curl -fsSLO https://github.com/platanus-hack/platanus-hack-26-ar-team-10/releases/download/yieldos--v0.15.0/checksums.txt
 shasum -a 256 -c checksums.txt --ignore-missing
-sh install.sh --dry-run
-sh install.sh
+sh install.sh --source platanus-hack/platanus-hack-26-ar-team-10 --dry-run
+sh install.sh --source platanus-hack/platanus-hack-26-ar-team-10
 ```
 
 Manual install:
 
 ```bash
-claude plugins marketplace add yieldos/yieldos
+claude plugins marketplace add --scope user platanus-hack/platanus-hack-26-ar-team-10
 claude plugins install yieldos@yieldos
 
 # Optional: run the test suite
@@ -58,7 +58,7 @@ Create and inspect repo config with:
 yieldos-config init --write
 yieldos-config show
 yieldos-config validate
-yieldos-doctor
+yieldos-doctor --next
 ```
 
 Modes:
@@ -66,7 +66,7 @@ Modes:
 - `monitor`: logs or reviews most lower-risk findings, but still blocks credentials, protected evidence, denylist hits, and critical code findings.
 - `standard`: default. Blocks high-confidence risky actions and reviews lower-confidence friction.
 - `strict`: block-first posture, including medium code-audit findings and stricter credential sentinel behavior.
-- `enterprise`: strict plus verified pack lock and restrict-only org overlay requirements.
+- `enterprise`: strict posture with restrict-only org overlay minimums. Verified pack locks are enforced by `yieldos-pack verify` and reported by `yieldos-doctor`.
 
 `YIELDOS_MODE` overrides repo config for local testing. Invalid repo config fails closed for `yieldos-config validate`; hooks degrade to `standard` with one warning so a bad config does not brick coding.
 

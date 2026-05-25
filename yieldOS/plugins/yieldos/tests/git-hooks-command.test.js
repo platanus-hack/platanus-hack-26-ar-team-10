@@ -45,6 +45,33 @@ test('install writes repo-local pre-commit and pre-push hooks', () => {
   }
 });
 
+test('status reports missing hooks before install and installed hooks after install', () => {
+  const root = tmpRepo();
+  const missing = gitHooks.runGitHooksCommand(root, ['status'], { pluginRoot: PLUGIN_ROOT });
+  gitHooks.runGitHooksCommand(root, ['install'], { pluginRoot: PLUGIN_ROOT });
+  const installed = gitHooks.runGitHooksCommand(root, ['status'], { pluginRoot: PLUGIN_ROOT });
+
+  assert.equal(missing.exitCode, 0);
+  assert.match(missing.message, /git hooks: not installed/);
+  assert.match(missing.message, /missing: pre-commit, pre-push/);
+  assert.equal(installed.exitCode, 0);
+  assert.match(installed.message, /git hooks: installed/);
+});
+
+test('status reports unmanaged hooks and non-git repos without throwing', () => {
+  const root = tmpRepo();
+  const hookPath = path.join(root, '.git', 'hooks', 'pre-commit');
+  fs.writeFileSync(hookPath, '#!/bin/sh\necho unmanaged\n');
+  const unmanaged = gitHooks.runGitHooksCommand(root, ['status'], { pluginRoot: PLUGIN_ROOT });
+  const notGit = gitHooks.runGitHooksCommand(fs.mkdtempSync(path.join(os.tmpdir(), 'yieldos-not-git-')), ['status'], { pluginRoot: PLUGIN_ROOT });
+
+  assert.equal(unmanaged.exitCode, 0);
+  assert.match(unmanaged.message, /git hooks: unmanaged/);
+  assert.match(unmanaged.message, /unmanaged: pre-commit/);
+  assert.equal(notGit.exitCode, 0);
+  assert.match(notGit.message, /git hooks: not a git repo/);
+});
+
 test('repo-local pre-commit hook applies deterministic fix and blocks original commit', () => {
   const root = tmpRepo();
   gitHooks.runGitHooksCommand(root, ['install'], { pluginRoot: PLUGIN_ROOT });
@@ -126,4 +153,5 @@ test('top-level help is accepted', () => {
 
   assert.equal(result.exitCode, 0);
   assert.equal(result.message.includes('yieldos-git-hooks install'), true);
+  assert.equal(result.message.includes('yieldos-git-hooks status'), true);
 });
