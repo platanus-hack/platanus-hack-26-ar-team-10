@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "mode": "commit",
-  "diff_source": "staged",
+  "mode": "push",
+  "diff_source": "merge-base",
   "diff_hash": "sha256:4470f152167523eb8328ad03b0aa729c277c1814a221250876c388df753082d4",
-  "range": "--cached",
+  "range": "ede9fb4ec379829558e54a5a9754a3cb0baf6245..HEAD",
   "files": [
     ".claude-plugin/marketplace.json",
     "CHANGELOG.md",
@@ -15,7 +15,7 @@
   ],
   "verdict": "code-audit-clean",
   "action": "allow",
-  "max_iterations": 3,
+  "max_iterations": 0,
   "iterations": 0,
   "agent_mode": "deterministic",
   "agent_provider": "auto",
