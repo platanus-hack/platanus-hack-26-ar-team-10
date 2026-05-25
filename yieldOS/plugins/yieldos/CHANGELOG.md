@@ -1,5 +1,11 @@
 # Changelog
 
+## yieldOS v0.17.0 - 2026-05-25
+
+- Add product-trust hardening for manifest-pinned policy refresh, first-run doctor guidance, audit setup checks, and the self-contained oracle demo.
+- Enforce enterprise org overlays with pack-lock verification before write-capable actions, including doctor repair guidance and bypass regression coverage.
+- Keep standard-mode repos unchanged while making enterprise overlay enforcement explicit and verifiable.
+
 ## yieldOS v0.15.0 - 2026-05-11
 
 - Add repo runtime config with `monitor`, `standard`, `strict`, and `enterprise` modes.
