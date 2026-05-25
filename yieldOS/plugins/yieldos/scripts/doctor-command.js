@@ -9,12 +9,15 @@ const agentPack = require('./agent-pack-command');
 const policyFetcher = require('./policy-fetcher');
 const runtimeConfig = require('./runtime-config');
 const gitHooks = require('./git-hooks-command');
+const auditCommand = require('./audit-command');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 
 function runDoctor(projectRoot = process.cwd(), argv = process.argv.slice(2), options = {}) {
   if (argv.includes('-h') || argv.includes('--help')) return { exitCode: 0, message: usage() };
-  if (argv.length > 0) return { exitCode: 2, message: `yieldOS doctor error: unknown option: ${argv[0]}` };
+  const withNext = argv.includes('--next');
+  const unknown = argv.find((arg) => arg !== '--next');
+  if (unknown) return { exitCode: 2, message: `yieldOS doctor error: unknown option: ${unknown}` };
 
   const root = path.resolve(projectRoot);
   const pluginRoot = options.pluginRoot || PLUGIN_ROOT;
@@ -23,6 +26,7 @@ function runDoctor(projectRoot = process.cwd(), argv = process.argv.slice(2), op
   const hooks = hookStatus(root);
   const pack = packLockStatus(root, options);
   const overlay = resolved.config.orgOverlay;
+  const nextActions = withNext ? renderNextActions({ root, resolved, hooks, pack, env: options.env || process.env }) : [];
 
   const lines = [
     'yieldOS doctor',
@@ -36,6 +40,7 @@ function runDoctor(projectRoot = process.cwd(), argv = process.argv.slice(2), op
     `pack lock: ${pack}`,
   ];
   for (const warning of resolved.warnings) lines.push(`warning: ${warning}`);
+  if (withNext) lines.push('', ...nextActions);
   return { exitCode: 0, message: lines.join('\n') };
 }
 
@@ -91,6 +96,26 @@ function packLockStatus(projectRoot, options = {}) {
   return 'present but not checked';
 }
 
+function renderNextActions({ root, resolved, hooks, pack, env }) {
+  const actions = ['Next actions:'];
+  if (hooks.startsWith('missing') || hooks.startsWith('unmanaged')) {
+    actions.push('- Install native Git commit/push enforcement for Codex and shell workflows: yieldos-git-hooks install');
+  }
+  if (resolved.source === 'default') {
+    actions.push('- Make runtime mode explicit for this repo: yieldos-config init --write');
+  }
+  const deepsec = auditCommand.findDeepsec(root, env);
+  if (!deepsec) {
+    actions.push('- audit unavailable until setup: yieldos-audit setup --check');
+  }
+  if (pack === 'absent') {
+    actions.push('- Optional B2B/team policy: add yield.agent-pack.yaml, then run yieldos-pack verify --pack yield.agent-pack.yaml');
+  }
+  if (actions.length === 1) actions.push('- No required next actions detected.');
+  actions.push('- Scope note: non-Claude hosts are enforced only through installed Git hooks, yieldOS CLI checks, CI, or host policy.');
+  return actions;
+}
+
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
@@ -101,7 +126,7 @@ function singleLine(value) {
 
 function usage() {
   return [
-    'Usage: yieldos-doctor',
+    'Usage: yieldos-doctor [--next]',
     '',
     'Reports plugin version, global policy version, org overlay hash, pack lock status, git hook status, and effective mode.',
   ].join('\n');
@@ -117,6 +142,7 @@ function main() {
 if (require.main === module) main();
 
 module.exports = {
+  renderNextActions,
   runDoctor,
   usage,
 };

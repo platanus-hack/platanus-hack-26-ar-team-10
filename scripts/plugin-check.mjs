@@ -216,6 +216,7 @@ try {
     'commands/config.md',
     'commands/doctor.md',
     'commands/oracle.md',
+    'commands/oracle-demo.md',
     'hooks/hooks.json',
     'policy-cache/allowlist.json',
     'policy-cache/manifest.json',
@@ -227,6 +228,7 @@ try {
     'scripts/audit-event-checkpoint.js',
     'scripts/audit-events.js',
     'scripts/oracle-command.js',
+    'scripts/oracles/demo-command.js',
     'skills/dependency-gate/SKILL.md',
   ]) {
     assert(fs.existsSync(path.join(packageOutDir, relativePath)), `package missing runtime file: ${relativePath}`);
@@ -234,9 +236,6 @@ try {
   for (const relativePath of [
     'tests',
     'fixtures',
-    'bin/yieldos-oracle-demo',
-    'commands/oracle-demo.md',
-    'scripts/oracles/demo-command.js',
     'scripts/oracles/bench.js',
   ]) {
     assert(!fs.existsSync(path.join(packageOutDir, relativePath)), `package must not include dev-only path: ${relativePath}`);

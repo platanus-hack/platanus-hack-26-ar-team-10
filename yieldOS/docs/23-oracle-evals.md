@@ -54,11 +54,11 @@ The checked-in `benchmarks/code-audit-benchmark-2026-05-09.json` covers 15 fixtu
 - 4 allowed,
 - 15/15 expected outcomes matched.
 
-The checked-in `benchmarks/oracle-coverage-2026-05-09.json` records 38 templates:
+The checked-in `benchmarks/oracle-coverage-2026-05-09.json` records benchmark evidence labels for 38 templates. The live v0.15 product catalog currently has:
 
-- 11 benchmarked,
-- 3 active-adapter,
-- 24 contract-only.
+- 4 active-adapter,
+- 1 active-demo,
+- 33 contract-only.
 
 Contract-only means the oracle contract exists, but yieldOS should not claim runnable proof for it yet.
 

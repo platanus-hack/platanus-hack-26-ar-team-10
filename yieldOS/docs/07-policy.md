@@ -1,6 +1,6 @@
 # Policy management
 
-Reviewed policy lives at `github.com/yieldos/yieldos/policy/`. Installed plugins can fetch candidate bundles from that directory, but they only activate a bundle when `manifest.json` matches the manifest hash pinned in the installed plugin and every policy file matches the manifest. Policy is **not** editable locally.
+Reviewed policy lives in the configured manifest-pinned policy origin. The transitional public origin is `github.com/platanus-hack/platanus-hack-26-ar-team-10/policy/` until a permanent yieldOS-owned repository exists. Installed plugins can fetch candidate bundles from that origin, but they only activate a bundle when `manifest.json` matches the manifest hash pinned in the installed plugin and every policy file matches the manifest. Policy is **not** editable locally.
 
 ## Policy files
 
@@ -57,7 +57,7 @@ Runtime precedence is intentionally fail-closed: denylist wins before native-equ
 
 ```
                    ┌──────────────────────┐
-                   │  Online candidate    │  github.com/.../policy/
+                   │  Online candidate    │  configured manifest-pinned origin
                    │  manifest + files    │
                    └──────────┬───────────┘
                               │ HTTPS fetch + sha256 verification
@@ -107,7 +107,7 @@ getPolicy({ forceRefresh })
 
 The user does not edit policy locally. To add a package to the allowlist or denylist:
 
-1. Open a PR to `github.com/yieldos/yieldos`.
+1. Open a PR to the configured policy repository, currently `github.com/platanus-hack/platanus-hack-26-ar-team-10`.
 2. Edit the relevant `policy/*.json` file.
 3. Justify in the PR description (e.g., "this package is widely used and we have audited the postinstall script and verified the maintainer").
 4. Maintainer reviews and runs `node scripts/generate-policy-manifest.mjs`.

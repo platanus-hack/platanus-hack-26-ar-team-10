@@ -19,6 +19,8 @@ deepsec process --diff origin/main
 
 Supported options:
 
+- `setup --check` prints Deepsec readiness, trust boundary, and next setup command without writing audit logs.
+- `status` prints Deepsec readiness and the last audit event.
 - `--base <ref>` changes the diff base.
 - `--staged` audits staged changes.
 - `--working` audits uncommitted and untracked changes.
@@ -36,6 +38,12 @@ pnpm install
 ```
 
 Then complete `.deepsec/data/<id>/INFO.md`.
+
+To check setup state without mutating the repo:
+
+```bash
+yieldos-audit setup --check
+```
 
 Security boundary: yieldOS prefers a trusted `deepsec` found on `PATH`. A
 repo-local `.deepsec/node_modules/.bin/deepsec` is ignored unless the user sets

@@ -108,6 +108,45 @@ test('runAudit prints setup guidance when deepsec is missing', () => {
   assert.equal(result.message.includes('npx deepsec init'), true);
 });
 
+test('setup --check explains missing Deepsec without writing audit events', () => {
+  const root = tmpProject();
+  const result = audit.runAudit(root, ['setup', '--check'], { env: { PATH: '' } });
+
+  assert.equal(result.verdict, 'setup-check');
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /yieldOS audit setup check/);
+  assert.match(result.message, /deepsec: not installed/);
+  assert.match(result.message, /audit unavailable until setup/);
+  assert.equal(fs.existsSync(path.join(root, 'security', 'audit-events.md')), false);
+});
+
+test('setup --check reports ready Deepsec from PATH', () => {
+  const root = tmpProject();
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yieldos-deepsec-bin-'));
+  const deepsecPath = path.join(binDir, process.platform === 'win32' ? 'deepsec.cmd' : 'deepsec');
+  fs.writeFileSync(deepsecPath, process.platform === 'win32' ? '@echo off\r\nexit /b 0\r\n' : '#!/bin/sh\nexit 0\n');
+  if (process.platform !== 'win32') fs.chmodSync(deepsecPath, 0o755);
+
+  const result = audit.runAudit(root, ['setup', '--check'], { env: { PATH: binDir } });
+
+  assert.equal(result.verdict, 'setup-check');
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /deepsec: ready/);
+});
+
+test('setup --check does not report a non-executable Deepsec path as ready', () => {
+  if (process.platform === 'win32') return;
+  const root = tmpProject();
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yieldos-deepsec-nonexec-'));
+  fs.writeFileSync(path.join(binDir, 'deepsec'), '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+
+  const result = audit.runAudit(root, ['setup', '--check'], { env: { PATH: binDir } });
+
+  assert.equal(result.verdict, 'setup-check');
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /deepsec: not installed/);
+});
+
 test('yieldos-audit writes human errors to stderr', () => {
   const root = tmpProject();
   const result = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'audit-command.js'), '--not-real'], {
@@ -125,6 +164,7 @@ test('findDeepsec ignores repo-local Deepsec unless explicitly trusted', () => {
   const localBin = path.join(root, '.deepsec', 'node_modules', '.bin', 'deepsec');
   fs.mkdirSync(path.dirname(localBin), { recursive: true });
   fs.writeFileSync(localBin, '#!/bin/sh\nexit 0\n');
+  if (process.platform !== 'win32') fs.chmodSync(localBin, 0o755);
 
   const untrusted = audit.findDeepsec(root, { PATH: '' });
   const trusted = audit.findDeepsec(root, { PATH: '', YIELDOS_TRUST_PROJECT_DEEPSEC: '1' });

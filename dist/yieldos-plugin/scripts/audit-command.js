@@ -17,6 +17,7 @@ function parseArgs(argv = []) {
     base: DEFAULT_BASE,
     agent: null,
     full: false,
+    setupCheck: false,
   };
   let scopeFlag = null;
 
@@ -50,6 +51,8 @@ function parseArgs(argv = []) {
       if (!['codex', 'claude'].includes(parsed.agent)) {
         throw new Error('--agent must be codex or claude');
       }
+    } else if (arg === '--check' && parsed.command === 'setup') {
+      parsed.setupCheck = true;
     } else if (arg === '-h' || arg === '--help') {
       parsed.command = 'help';
     } else {
@@ -104,7 +107,7 @@ function runAudit(projectRoot, argv = process.argv.slice(2), options = {}) {
   }
 
   if (parsed.command === 'help') return { verdict: 'help', exitCode: 0, message: usage() };
-  if (parsed.command === 'setup') return setupResult(projectRoot, options);
+  if (parsed.command === 'setup') return parsed.setupCheck ? setupCheckResult(projectRoot, options) : setupResult(projectRoot, options);
   if (parsed.command === 'status') return statusResult(projectRoot, options);
 
   const deepsec = options.deepsec || findDeepsec(projectRoot, options.env || process.env);
@@ -179,6 +182,32 @@ function setupResult(projectRoot, options) {
   return { verdict: 'ready', exitCode: 0, message: `yieldOS audit setup OK (${deepsec.source})` };
 }
 
+function setupCheckResult(projectRoot, options) {
+  const deepsec = findDeepsec(projectRoot, options.env || process.env);
+  if (!deepsec) {
+    return {
+      verdict: 'setup-check',
+      exitCode: 0,
+      message: [
+        'yieldOS audit setup check',
+        'deepsec: not installed',
+        'status: audit unavailable until setup',
+        'next: npx deepsec init && cd .deepsec && pnpm install',
+        'trust: repo-local .deepsec binaries are ignored unless YIELDOS_TRUST_PROJECT_DEEPSEC=1 is set.',
+      ].join('\n'),
+    };
+  }
+  return {
+    verdict: 'setup-check',
+    exitCode: 0,
+    message: [
+      'yieldOS audit setup check',
+      `deepsec: ready (${deepsec.source})`,
+      'status: audit available',
+    ].join('\n'),
+  };
+}
+
 function statusResult(projectRoot, options) {
   const deepsec = findDeepsec(projectRoot, options.env || process.env);
   const last = readLastAuditEvent(projectRoot);
@@ -196,7 +225,7 @@ function findDeepsec(projectRoot, env = process.env) {
   const found = findOnPath('deepsec', env.PATH || process.env.PATH || '');
   if (found) return { command: found, argsPrefix: [], cwd: projectRoot, source: 'PATH' };
   const localBin = path.join(projectRoot, '.deepsec', 'node_modules', '.bin', 'deepsec');
-  if (env.YIELDOS_TRUST_PROJECT_DEEPSEC === '1' && fs.existsSync(localBin)) {
+  if (env.YIELDOS_TRUST_PROJECT_DEEPSEC === '1' && isExecutableFile(localBin)) {
     return { command: localBin, argsPrefix: [], cwd: path.join(projectRoot, '.deepsec'), source: '.deepsec' };
   }
   return null;
@@ -204,10 +233,26 @@ function findDeepsec(projectRoot, env = process.env) {
 
 function findOnPath(command, pathValue) {
   for (const dir of String(pathValue || '').split(path.delimiter).filter(Boolean)) {
-    const candidate = path.join(dir, command);
-    if (fs.existsSync(candidate)) return candidate;
+    const candidates = process.platform === 'win32'
+      ? [path.join(dir, command), path.join(dir, `${command}.cmd`), path.join(dir, `${command}.exe`)]
+      : [path.join(dir, command)];
+    for (const candidate of candidates) {
+      if (isExecutableFile(candidate)) return candidate;
+    }
   }
   return null;
+}
+
+function isExecutableFile(candidate) {
+  try {
+    const stat = fs.statSync(candidate);
+    if (!stat.isFile()) return false;
+    if (process.platform === 'win32') return true;
+    fs.accessSync(candidate, fs.constants.X_OK);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function runOptionalCodeReview(projectRoot, parsed) {
@@ -272,7 +317,7 @@ function setupGuidance() {
 
 function usage() {
   return [
-    'Usage: yieldos-audit [setup|status] [--base <ref>] [--staged|--working|--full] [--agent codex|claude]',
+    'Usage: yieldos-audit [setup [--check]|status] [--base <ref>] [--staged|--working|--full] [--agent codex|claude]',
     '',
     'Default: deepsec process --diff origin/main',
   ].join('\n');
@@ -297,5 +342,6 @@ module.exports = {
   runAudit,
   findDeepsec,
   setupGuidance,
+  setupCheckResult,
   usage,
 };

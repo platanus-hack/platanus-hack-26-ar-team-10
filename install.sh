@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-MARKETPLACE_SOURCE="${YIELDOS_MARKETPLACE_SOURCE:-yieldos/yieldos}"
+MARKETPLACE_SOURCE="${YIELDOS_MARKETPLACE_SOURCE:-platanus-hack/platanus-hack-26-ar-team-10}"
 PLUGIN_ID="${YIELDOS_PLUGIN_ID:-yieldos@yieldos}"
 SCOPE="${YIELDOS_INSTALL_SCOPE:-user}"
 DRY_RUN=0
@@ -16,15 +16,15 @@ Usage:
 
 Options:
   --scope <user|project|local>  Install scope passed to Claude Code (default: user)
-  --source <repo|url|path>      Marketplace source (default: yieldos/yieldos)
+  --source <repo|url|path>      Marketplace source (default: platanus-hack/platanus-hack-26-ar-team-10)
   --plugin <plugin@marketplace> Plugin id to install (default: yieldos@yieldos)
   --force                      Refresh the marketplace before installing
   --dry-run                    Print commands without running them
   -h, --help                   Show this help
 
 Examples:
-  curl -fsSLO https://github.com/yieldos/yieldos/releases/download/yieldos--v0.15.0/install.sh
-  curl -fsSLO https://github.com/yieldos/yieldos/releases/download/yieldos--v0.15.0/checksums.txt
+  curl -fsSLO https://github.com/platanus-hack/platanus-hack-26-ar-team-10/releases/download/yieldos--v0.15.0/install.sh
+  curl -fsSLO https://github.com/platanus-hack/platanus-hack-26-ar-team-10/releases/download/yieldos--v0.15.0/checksums.txt
   shasum -a 256 -c checksums.txt --ignore-missing
   sh install.sh --dry-run
   sh install.sh

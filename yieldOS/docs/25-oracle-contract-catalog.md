@@ -44,7 +44,7 @@ The separate oracle coverage report may label a contract as `benchmarked` when t
 
 ## Covered Families
 
-The current catalog has 38 contracts:
+The current catalog has 38 contracts. Product status is currently 4 active-adapter, 1 active-demo, and 33 contract-only:
 
 - Web/API authorization: `missing-authz`, `idor-bola`, `removed-security-guard`, `broken-authentication`.
 - API object properties and data exposure: `mass-assignment-bopla`, `excessive-data-exposure`.
@@ -79,7 +79,7 @@ The next benchmark phase should not measure only whether `yieldos-oracle` exits 
 
 ## Boundaries
 
-The catalog is not a claim that every contract has a complete runnable oracle today. It is the acceptance contract for turning each security family into a tested oracle. Existing runnable coverage remains:
+The catalog is not a claim that every contract has a complete runnable oracle today. It is the acceptance contract for turning each security family into a tested oracle. Existing runnable adapter/demo coverage remains:
 
 - `instruction-policy`
 - `agent-pack-lock`
