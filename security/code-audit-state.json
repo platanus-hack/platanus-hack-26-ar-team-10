@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "mode": "commit",
-  "diff_source": "staged",
+  "mode": "push",
+  "diff_source": "merge-base",
   "diff_hash": "sha256:5c20d0bba68b31e498fd4b571798ec52ad3745e67e0dc13297730f55f61924f2",
-  "range": "--cached",
+  "range": "b2fd789a21ddf2a4917088db26d7cc2fa69f7a53..HEAD",
   "files": [
     "README.md",
     "benchmarks/README.md",
@@ -54,7 +54,7 @@
   ],
   "verdict": "code-audit-clean",
   "action": "allow",
-  "max_iterations": 3,
+  "max_iterations": 0,
   "iterations": 0,
   "agent_mode": "deterministic",
   "agent_provider": "auto",
