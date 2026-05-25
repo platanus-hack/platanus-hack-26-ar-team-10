@@ -38,6 +38,7 @@ runtime gates where supported, guidance everywhere else
 Current implementation:
 
 - `yieldos-pack verify --pack yield.agent-pack.yaml` validates the pack. If generated files already exist, it requires the pack lock and verifies lock metadata plus generated file hashes against the active repo files.
+- `yieldos-pack verify --require-lock --pack yield.agent-pack.yaml` is the fail-closed form for CI and enterprise overlays. It fails when no active lock was checked, and enterprise runtime gates also require the lock to record `effective_mode: enterprise`, `required_oracles: ["agent-pack-lock"]`, and the matching org overlay hash when one is loaded from a file.
 - `yieldos-pack preview --pack yield.agent-pack.yaml` renders every generated file for review.
 - `yieldos-pack write --pack yield.agent-pack.yaml` writes reviewed output and refuses to overwrite existing files unless `--force` is passed.
 - `/agent-packs` in the landing app builds and downloads a `yield.agent-pack.yaml` source manifest for a team to put at a repo root. It ships presets for non-technical safe defaults, engineering-team defaults, and security-review work.
@@ -121,7 +122,7 @@ evidence:
 
 The pack references policy entries instead of redefining policy. This keeps `policy/` as the deterministic authority and keeps the pack as the deployment surface.
 
-`orgOverlay` is optional and restrict-only. It can require profiles, playbooks, pack lock verification, and oracle checks; disable globally allowed skills or MCPs; and add org or repo deny rules. It cannot override the global denylist or approve new skills or MCPs outside global policy.
+`orgOverlay` is optional and restrict-only. It can require profiles, playbooks, pack lock verification, and oracle checks; disable globally allowed skills or MCPs; and add org or repo deny rules. It cannot override the global denylist or approve new skills or MCPs outside global policy. When the runtime org overlay requires `agent-pack-lock`, write-capable hooks stay blocked until the active generated files verify with `yieldos-pack verify --require-lock --pack yield.agent-pack.yaml`.
 
 ## Pack Lock
 
@@ -173,6 +174,7 @@ The first user-facing flow can stay simple:
 5. Download or write the pack.
 6. Run `yieldos-pack verify --pack yield.agent-pack.yaml`.
 7. Run `yieldos-pack write --pack yield.agent-pack.yaml` when ready.
+8. For CI or enterprise overlays that require `agent-pack-lock`, run `yieldos-pack verify --require-lock --pack yield.agent-pack.yaml` after the generated files and lock are active.
 
 Landing-page copy should be careful:
 
@@ -264,7 +266,7 @@ The pack compiler can consume recommendations only after they resolve to explici
 Implemented:
 
 - `yield.agent-pack.yaml` and `yield.agent-pack.lock.json` are documented and generated.
-- `yieldos-pack` supports `verify`, `preview`, and `write`; `verify` requires a pack lock when generated files are active and checks lock metadata plus file hashes.
+- `yieldos-pack` supports `verify`, `preview`, and `write`; `verify` requires a pack lock when generated files are active and checks lock metadata plus file hashes. Add `--require-lock` for CI and enterprise pack-lock gates so absence of active generated files still fails closed.
 - Generated outputs include `AGENTS.md`, `CLAUDE.md`, `.yield/pack-report.md`, Cursor rules, GitHub Copilot instructions/prompts, Windsurf rules, and repo-local skill folders for Claude, Codex-style agents, Cursor, and Windsurf. Cursor/Copilot/Windsurf outputs are guidance unless paired with yieldOS verification, CI, or managed host policy.
 - Pack references are validated against `policy/skills.json` and `policy/mcps.json`.
 - `agent-pack-review` is emitted as a repo-local skill when included in the pack.
@@ -285,6 +287,7 @@ The smallest credible demo:
 ```bash
 yieldos-pack preview --pack yield.agent-pack.yaml
 yieldos-pack write --pack yield.agent-pack.yaml
+yieldos-pack verify --require-lock --pack yield.agent-pack.yaml
 ```
 
 Preview should show:

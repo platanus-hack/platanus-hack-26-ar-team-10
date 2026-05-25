@@ -10,6 +10,7 @@ const policyFetcher = require('./policy-fetcher');
 const runtimeConfig = require('./runtime-config');
 const gitHooks = require('./git-hooks-command');
 const auditCommand = require('./audit-command');
+const enterpriseReadiness = require('./enterprise-readiness');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 
@@ -26,7 +27,8 @@ function runDoctor(projectRoot = process.cwd(), argv = process.argv.slice(2), op
   const hooks = hookStatus(root);
   const pack = packLockStatus(root, options);
   const overlay = resolved.config.orgOverlay;
-  const nextActions = withNext ? renderNextActions({ root, resolved, hooks, pack, env: options.env || process.env }) : [];
+  const enterprisePack = enterprisePackLockStatus(root, resolved.config, options);
+  const nextActions = withNext ? renderNextActions({ root, resolved, hooks, pack, enterprisePack, env: options.env || process.env }) : [];
 
   const lines = [
     'yieldOS doctor',
@@ -39,9 +41,22 @@ function runDoctor(projectRoot = process.cwd(), argv = process.argv.slice(2), op
     `git hooks: ${hooks}`,
     `pack lock: ${pack}`,
   ];
+  if (enterprisePack.active) lines.push(`enterprise pack lock: ${enterprisePack.line}`);
   for (const warning of resolved.warnings) lines.push(`warning: ${warning}`);
   if (withNext) lines.push('', ...nextActions);
   return { exitCode: 0, message: lines.join('\n') };
+}
+
+function enterprisePackLockStatus(projectRoot, config, options = {}) {
+  const readiness = enterpriseReadiness.checkEnterpriseReadiness(projectRoot, config, options);
+  if (!readiness.active) return { active: false, ok: true, line: 'not required' };
+  if (readiness.ok) return { active: true, ok: true, line: 'verified' };
+  return {
+    active: true,
+    ok: false,
+    line: `blocked: ${singleLine(readiness.message)}`,
+    repairCommand: readiness.repairCommand,
+  };
 }
 
 function pluginVersion(pluginRoot) {
@@ -96,7 +111,7 @@ function packLockStatus(projectRoot, options = {}) {
   return 'present but not checked';
 }
 
-function renderNextActions({ root, resolved, hooks, pack, env }) {
+function renderNextActions({ root, resolved, hooks, pack, enterprisePack, env }) {
   const actions = ['Next actions:'];
   if (hooks.startsWith('missing') || hooks.startsWith('unmanaged')) {
     actions.push('- Install native Git commit/push enforcement for Codex and shell workflows: yieldos-git-hooks install');
@@ -108,7 +123,9 @@ function renderNextActions({ root, resolved, hooks, pack, env }) {
   if (!deepsec) {
     actions.push('- audit unavailable until setup: yieldos-audit setup --check');
   }
-  if (pack === 'absent') {
+  if (enterprisePack?.active && !enterprisePack.ok) {
+    actions.push(`- Required enterprise pack lock: ${enterprisePack.repairCommand}`);
+  } else if (pack === 'absent') {
     actions.push('- Optional B2B/team policy: add yield.agent-pack.yaml, then run yieldos-pack verify --pack yield.agent-pack.yaml');
   }
   if (actions.length === 1) actions.push('- No required next actions detected.');

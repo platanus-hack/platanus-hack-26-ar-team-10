@@ -10,10 +10,63 @@ const os = require('node:os');
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const HOOK_PATH = path.join(PLUGIN_ROOT, 'scripts', 'pre-install-gate.js');
 const auditEventCheckpoint = require('../scripts/audit-event-checkpoint');
+const agentPack = require('../scripts/agent-pack-command');
 const TEST_AUDIT_EVENTS_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'yieldos-e2e-checkpoints-'));
 
 function tmpProject() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'yieldos-e2e-'));
+}
+
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function writeEnterpriseRuntime(root, { requirePackLock = true } = {}) {
+  writeJson(path.join(root, 'org-overlay.json'), {
+    version: 1,
+    kind: 'yieldos.org-overlay',
+    minimumMode: 'enterprise',
+    requireOracles: requirePackLock ? ['agent-pack-lock'] : [],
+  });
+  writeJson(path.join(root, '.yieldos', 'config.json'), {
+    version: 1,
+    mode: 'standard',
+    orgOverlay: 'org-overlay.json',
+  });
+}
+
+function writeEnterprisePack(root) {
+  fs.writeFileSync(path.join(root, 'yield.agent-pack.yaml'), `
+version: 0.1
+kind: yield.agent-pack
+name: enterprise-pack
+orgOverlay: org-overlay.json
+profiles:
+  - secrets-safe
+agents:
+  claude-code:
+    enabled: true
+oracles:
+  include:
+    - agent-pack-lock
+`);
+}
+
+function writeStandardPack(root) {
+  fs.writeFileSync(path.join(root, 'yield.agent-pack.yaml'), `
+version: 0.1
+kind: yield.agent-pack
+name: standard-pack
+profiles:
+  - secrets-safe
+agents:
+  claude-code:
+    enabled: true
+oracles:
+  include:
+    - agent-pack-lock
+`);
 }
 
 function runHook(input, options = {}) {
@@ -217,6 +270,144 @@ test('strict mode preserves unapproved skill block behavior', () => {
 
   assert.equal(r.code, 2, `expected block but got exit ${r.code}, stderr: ${r.stderr}`);
   assert.equal(r.stderr.includes('[yieldOS:verdict] skill-blocked'), true);
+});
+
+test('enterprise overlay requiring agent-pack-lock blocks write-capable commands until pack lock is verified', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'npm install react@18.3.1' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 2, `expected enterprise block but got exit ${r.code}, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('[yieldOS:verdict] enterprise-pack-lock-blocked'), true);
+  assert.equal(r.stderr.includes('yieldos-pack verify --require-lock --pack yield.agent-pack.yaml'), true);
+  assert.equal(hookContext(r).includes('enterprise-pack-lock-blocked'), true);
+});
+
+test('enterprise pack setup command is allowed so teams can repair missing lock', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-pack verify --require-lock --pack yield.agent-pack.yaml' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 0, `expected setup command to pass, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('enterprise-pack-lock-blocked'), false);
+});
+
+test('enterprise pack write setup command is allowed only when the pack matches the active overlay', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-pack write --pack yield.agent-pack.yaml' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 0, `expected enterprise pack write setup to pass, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('enterprise-pack-lock-blocked'), false);
+});
+
+test('enterprise gate blocks config init from removing the active overlay', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-config init --write --force' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 2, `expected config overwrite to block, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('[yieldOS:verdict] enterprise-pack-lock-blocked'), true);
+});
+
+test('enterprise gate blocks setup command shell redirection from mutating config', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-doctor --next > .yieldos/config.json' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 2, `expected redirected setup command to block, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('[yieldOS:verdict] enterprise-pack-lock-blocked'), true);
+});
+
+test('enterprise gate blocks pack write when the pack does not carry the active overlay', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeStandardPack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-pack write --pack yield.agent-pack.yaml' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 2, `expected non-enterprise pack write to block, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('[yieldOS:verdict] enterprise-pack-lock-blocked'), true);
+});
+
+test('enterprise gate blocks pack write for non-default pack paths', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'yieldos-pack write --pack other.agent-pack.yaml' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 2, `expected non-default pack write to block, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('[yieldOS:verdict] enterprise-pack-lock-blocked'), true);
+});
+
+test('enterprise overlay without agent-pack-lock requirement does not enable pack lock gate', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root, { requirePackLock: false });
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'npm install react@18.3.1' },
+    cwd: root,
+  });
+
+  assert.equal(r.code, 0, `expected normal dependency policy to pass, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('enterprise-pack-lock-blocked'), false);
+});
+
+test('enterprise pack lock gate passes after generated files and lock are written', () => {
+  const root = tmpProject();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+  const written = agentPack.runPack(root, ['write', '--pack', 'yield.agent-pack.yaml']);
+
+  const r = runHook({
+    tool_name: 'Bash',
+    tool_input: { command: 'npm install react@18.3.1' },
+    cwd: root,
+  });
+
+  assert.equal(written.exitCode, 0);
+  assert.equal(r.code, 0, `expected verified enterprise repo to pass, stderr: ${r.stderr}`);
+  assert.equal(r.stderr.includes('enterprise-pack-lock-blocked'), false);
 });
 
 test('hook fails closed when security log path cannot be written', () => {

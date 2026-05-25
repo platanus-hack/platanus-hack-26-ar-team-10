@@ -12,7 +12,8 @@ yieldos-doctor $ARGUMENTS
 ```
 
 Use `--next` to include exact first-run actions for missing config, native Git
-hooks, audit setup, and optional pack lock work:
+hooks, audit setup, optional pack lock work, and required enterprise pack-lock
+repair when an org overlay requires `agent-pack-lock`:
 
 ```bash
 yieldos-doctor --next

@@ -8,6 +8,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const doctor = require('../scripts/doctor-command');
+const agentPack = require('../scripts/agent-pack-command');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const PLUGIN_VERSION = require('../.claude-plugin/plugin.json').version;
@@ -29,6 +30,42 @@ function tmpRepo() {
   git(root, ['add', 'app.js']);
   git(root, ['commit', '-m', 'initial']);
   return root;
+}
+
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function writeEnterpriseRuntime(root) {
+  writeJson(path.join(root, 'org-overlay.json'), {
+    version: 1,
+    kind: 'yieldos.org-overlay',
+    minimumMode: 'enterprise',
+    requireOracles: ['agent-pack-lock'],
+  });
+  writeJson(path.join(root, '.yieldos', 'config.json'), {
+    version: 1,
+    mode: 'standard',
+    orgOverlay: 'org-overlay.json',
+  });
+}
+
+function writeEnterprisePack(root) {
+  fs.writeFileSync(path.join(root, 'yield.agent-pack.yaml'), `
+version: 0.1
+kind: yield.agent-pack
+name: enterprise-pack
+orgOverlay: org-overlay.json
+profiles:
+  - secrets-safe
+agents:
+  claude-code:
+    enabled: true
+oracles:
+  include:
+    - agent-pack-lock
+`);
 }
 
 test('doctor reports default mode, missing hooks, and absent pack lock', () => {
@@ -63,6 +100,43 @@ test('doctor reports org overlay hash and enterprise effective mode', () => {
   assert.equal(result.exitCode, 0);
   assert.match(result.message, /effective mode: enterprise/);
   assert.match(result.message, /org overlay: sha256:/);
+});
+
+test('doctor reports blocked enterprise pack lock and exact next action', () => {
+  const root = tmpRepo();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+
+  const result = doctor.runDoctor(root, ['--next'], { pluginRoot: PLUGIN_ROOT, env: {} });
+
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /enterprise pack lock: blocked/);
+  assert.match(result.message, /yieldos-pack verify --require-lock --pack yield\.agent-pack\.yaml/);
+});
+
+test('doctor reports missing enterprise pack manifests without pretending verify can repair them', () => {
+  const root = tmpRepo();
+  writeEnterpriseRuntime(root);
+
+  const result = doctor.runDoctor(root, ['--next'], { pluginRoot: PLUGIN_ROOT, env: {} });
+
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /enterprise pack lock: blocked/);
+  assert.match(result.message, /create yield\.agent-pack\.yaml/);
+  assert.doesNotMatch(result.message, /Required enterprise pack lock: yieldos-pack verify --require-lock/);
+});
+
+test('doctor reports verified enterprise pack lock after pack write', () => {
+  const root = tmpRepo();
+  writeEnterpriseRuntime(root);
+  writeEnterprisePack(root);
+  const written = agentPack.runPack(root, ['write', '--pack', 'yield.agent-pack.yaml']);
+
+  const result = doctor.runDoctor(root, [], { pluginRoot: PLUGIN_ROOT, env: {} });
+
+  assert.equal(written.exitCode, 0);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.message, /enterprise pack lock: verified/);
 });
 
 test('doctor --next reports exact first-run actions without overclaiming', () => {

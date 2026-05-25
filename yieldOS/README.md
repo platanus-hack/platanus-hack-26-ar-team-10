@@ -66,9 +66,9 @@ Modes:
 - `monitor`: logs or reviews most lower-risk findings, but still blocks credentials, protected evidence, denylist hits, and critical code findings.
 - `standard`: default. Blocks high-confidence risky actions and reviews lower-confidence friction.
 - `strict`: block-first posture, including medium code-audit findings and stricter credential sentinel behavior.
-- `enterprise`: strict posture with restrict-only org overlay minimums. Verified pack locks are enforced by `yieldos-pack verify` and reported by `yieldos-doctor`.
+- `enterprise`: strict posture with restrict-only org overlay minimums. If the org overlay requires `agent-pack-lock`, write-capable hooks require `yieldos-pack verify --require-lock` to pass against the active generated files and matching overlay metadata.
 
-`YIELDOS_MODE` overrides repo config for local testing. Invalid repo config fails closed for `yieldos-config validate`; hooks degrade to `standard` with one warning so a bad config does not brick coding.
+`YIELDOS_MODE` overrides repo config for local testing, but it cannot lower an org overlay minimum. Invalid repo config fails closed for `yieldos-config validate`; hooks degrade to `standard` with one warning so a bad config does not brick coding.
 
 ---
 
@@ -204,9 +204,10 @@ From a terminal:
 yieldos-pack verify --pack yieldOS/packs/yieldos-internal-security/yield.agent-pack.yaml
 yieldos-pack preview --pack yieldOS/packs/yieldos-internal-security/yield.agent-pack.yaml
 yieldos-pack write --pack yield.agent-pack.yaml
+yieldos-pack verify --require-lock --pack yield.agent-pack.yaml
 ```
 
-The compiler validates referenced skills, MCP tool surfaces, playbooks, and oracle IDs against policy before writing. Output can include `AGENTS.md`, `CLAUDE.md`, Cursor rules, GitHub Copilot instructions, Windsurf rules, repo-local skill folders, `.yield/pack-report.md`, and `yield.agent-pack.lock.json`. `yieldos-pack verify` validates the manifest; once generated files are active, it requires the pack lock and checks lock metadata plus recorded file hashes. Packs declare approved oracles, but they do not execute them by themselves; run `yieldos-oracle`, installed hooks, or CI verification for enforcement. Claude Code has the strongest runtime enforcement through installed yieldOS hooks; other adapters are host-native guidance until paired with yieldOS verification, CI, or managed host policy.
+The compiler validates referenced skills, MCP tool surfaces, playbooks, and oracle IDs against policy before writing. Output can include `AGENTS.md`, `CLAUDE.md`, Cursor rules, GitHub Copilot instructions, Windsurf rules, repo-local skill folders, `.yield/pack-report.md`, and `yield.agent-pack.lock.json`. `yieldos-pack verify` validates the manifest; once generated files are active, it requires the pack lock and checks lock metadata plus recorded file hashes. `yieldos-pack verify --require-lock` is the fail-closed form for CI and enterprise overlays. Packs declare approved oracles, but they do not execute them by themselves; run `yieldos-oracle`, installed hooks, or CI verification for enforcement. Claude Code has the strongest runtime enforcement through installed yieldOS hooks; other adapters are host-native guidance until paired with yieldOS verification, CI, or managed host policy.
 
 Detail: [docs/17-team-agent-packs.md](docs/17-team-agent-packs.md).
 

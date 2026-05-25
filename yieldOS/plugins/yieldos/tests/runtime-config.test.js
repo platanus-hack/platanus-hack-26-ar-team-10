@@ -39,6 +39,35 @@ test('resolveRuntimeConfig lets YIELDOS_MODE override repo config', () => {
   assert.equal(resolved.source, 'env');
 });
 
+test('resolveRuntimeConfig does not let YIELDOS_MODE lower org overlay enterprise minimum', () => {
+  const root = tmpProject();
+  fs.writeFileSync(path.join(root, 'org.yieldos-overlay.json'), `${JSON.stringify({
+    version: 1,
+    kind: 'yieldos.org-overlay',
+    minimumMode: 'enterprise',
+  }, null, 2)}\n`);
+  writeConfig(root, { version: 1, mode: 'standard', orgOverlay: 'org.yieldos-overlay.json' });
+
+  const resolved = runtimeConfig.resolveRuntimeConfig(root, {
+    env: { YIELDOS_MODE: 'monitor' },
+  });
+
+  assert.equal(resolved.config.mode, 'enterprise');
+  assert.match(resolved.warnings.join('\n'), /cannot lower enterprise mode from env/);
+});
+
+test('resolveRuntimeConfig still lets YIELDOS_MODE raise non-enterprise repo config', () => {
+  const root = tmpProject();
+  writeConfig(root, { version: 1, mode: 'standard' });
+
+  const resolved = runtimeConfig.resolveRuntimeConfig(root, {
+    env: { YIELDOS_MODE: 'strict' },
+  });
+
+  assert.equal(resolved.config.mode, 'strict');
+  assert.equal(resolved.source, 'env');
+});
+
 test('resolveRuntimeConfig degrades invalid hook config to standard with warning', () => {
   const root = tmpProject();
   writeConfig(root, { version: 99, mode: 'dangerously-off' });

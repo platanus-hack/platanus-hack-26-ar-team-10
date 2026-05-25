@@ -44,7 +44,7 @@ test("home page pivots to the yieldOS source-of-truth story", () => {
     "Oracle-driven security harness",
     "blocks policy-covered risky actions before sensitive steps",
     "Install yieldOS",
-    "curl -fsSLO https://github.com/yieldos/yieldos/releases/download/yieldos--v0.12.0/install.sh",
+    "curl -fsSL https://raw.githubusercontent.com/platanus-hack/platanus-hack-26-ar-team-10/main/install.sh | sh -s -- --source platanus-hack/platanus-hack-26-ar-team-10",
     "AgentsInstallButton",
     "View README.md",
     "External defense",
@@ -56,7 +56,7 @@ test("home page pivots to the yieldOS source-of-truth story", () => {
     "local-review",
     "not provider billing proof",
     "assumption-based",
-    "Local-first security contracts for coding agents",
+    "Security suite for your AI agent",
     "AGENTS.md",
     "Contract proof demo",
     "Contract. Counterexample. Proof of fix.",
@@ -528,7 +528,7 @@ test("layout metadata and offline-safe font theme are configured for yieldOS", (
   const layout = read("src/app/layout.tsx");
   const globals = read("src/app/globals.css");
 
-  assert.ok(layout.includes("yieldOS - executable security contracts"));
+  assert.ok(layout.includes("yieldOS — security suite for your AI agent"));
   assert.ok(
     layout.includes("yieldOS turns risky AI coding-agent changes into executable security contracts, counterexamples, and oracle-verified proof."),
   );

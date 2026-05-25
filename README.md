@@ -66,7 +66,7 @@ yieldOS makes those decisions **before** risky work is accepted, against policy 
 
 ### Team agent packs
 
-- Team agent packs that validate approved skills, MCPs, playbooks, profiles, oracles, generated files, and pack locks.
+- Team agent packs that validate approved skills, MCPs, playbooks, profiles, oracles, generated files, and pack locks; enterprise overlays can require a verified pack lock before write-capable actions.
 
 ### Plugin commands
 
@@ -166,9 +166,9 @@ For supported adapters, data flows, and claim boundaries, see [`yieldOS/docs/ent
 | --- | --- | --- |
 | `/yieldos:audit` | On-demand changed-code source review (Deepsec PR mode by default; `--staged`, `--working`, `--base <ref>`, `--full` available). | [`docs/13-audit-command.md`](./yieldOS/docs/13-audit-command.md) |
 | `/yieldos:config` | Initialize, show, or validate `.yieldos/config.json`; default runtime mode is `standard`. | [`docs/24-runtime-config.md`](./yieldOS/docs/24-runtime-config.md) |
-| `/yieldos:doctor` | Show plugin version, global policy version, effective mode, org overlay hash, hook status, pack lock status, and optional `--next` actions. | [`docs/24-runtime-config.md`](./yieldOS/docs/24-runtime-config.md) |
+| `/yieldos:doctor` | Show plugin version, global policy version, effective mode, org overlay hash, hook status, pack lock status, enterprise pack-lock readiness, and optional `--next` actions. | [`docs/24-runtime-config.md`](./yieldOS/docs/24-runtime-config.md) |
 | `/yieldos:init` | Preview-first generation of `AGENTS.md` and `CLAUDE.md` safety instructions. Writes only with `--write`. | [`docs/14-custom-instructions.md`](./yieldOS/docs/14-custom-instructions.md) |
-| `/yieldos:pack` | Compile a reviewed `yield.agent-pack.yaml` into host-native guidance (Claude Code, Codex, Cursor, Copilot, Windsurf), with pack lock and verification. | [`docs/17-team-agent-packs.md`](./yieldOS/docs/17-team-agent-packs.md) |
+| `/yieldos:pack` | Compile a reviewed `yield.agent-pack.yaml` into host-native guidance (Claude Code, Codex, Cursor, Copilot, Windsurf), with pack lock and `verify --require-lock` for CI or enterprise gates. | [`docs/17-team-agent-packs.md`](./yieldOS/docs/17-team-agent-packs.md) |
 | `/yieldos:oracle` | Discover and run scoped oracle checks. Returns `pass`, `fail`, or `unknown`. | [`docs/19-oracle-driven-harness.md`](./yieldOS/docs/19-oracle-driven-harness.md) |
 | `/yieldos:oracle-demo` | Visible counterexample → fix → proof flow for the `missing-auth` contract. | [`docs/22-oracle-demo-script.md`](./yieldOS/docs/22-oracle-demo-script.md) |
 | `/yieldos:pentest` | Local adversarial red-team / blue-team loop with persistent memory and a live dashboard. | [`docs/15-pentest-loop.md`](./yieldOS/docs/15-pentest-loop.md) |

@@ -10,6 +10,7 @@ const instructionFileGate = require('./gates/instruction-file-gate');
 const dependencyCommandGate = require('./gates/dependency-command-gate');
 const codeAuditGate = require('./gates/code-audit-gate');
 const runtimeConfig = require('./runtime-config');
+const enterpriseReadiness = require('./enterprise-readiness');
 
 function readStdinSync() {
   try {
@@ -61,6 +62,7 @@ const STAMP_BY_VERDICT = {
   'code-audit-verification-failed': shieldBlock('-', 'Bloqueado · verificación code audit'),
   'credentials-read-blocked': shieldBlock('-', 'Bloqueado · lectura de credenciales sin autorización'),
   'credentials-read-authorized': shieldBlock('+', 'Validado · lectura de credenciales autorizada'),
+  'enterprise-pack-lock-blocked': shieldBlock('-', 'Bloqueado · enterprise pack lock'),
 };
 
 const VERDICT_PRIORITY = [
@@ -236,6 +238,24 @@ async function main() {
   if (await credentialReadGate.handleCredentialsRead(input, projectRoot, {
     stampByVerdict: STAMP_BY_VERDICT,
   })) return;
+
+  if (enterpriseReadiness.requiresPackLock(resolvedRuntimeConfig.config) && enterpriseReadiness.shouldGateTool(input, {
+    projectRoot,
+    runtimeConfig: resolvedRuntimeConfig.config,
+  })) {
+    const readiness = enterpriseReadiness.checkEnterpriseReadiness(projectRoot, resolvedRuntimeConfig.config);
+    if (!readiness.ok) {
+      emitDecision(
+        'enterprise-pack-lock-blocked',
+        [
+          'enterprise pack lock required before write-capable actions.',
+          `Run: ${readiness.repairCommand}.`,
+          `Reason: ${readiness.message}.`,
+        ].join(' '),
+        2,
+      );
+    }
+  }
 
   if (tool === 'Bash') {
     codeAuditGate.handleCodeAuditCommand(projectRoot, ti.command || '', {
