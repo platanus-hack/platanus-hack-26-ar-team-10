@@ -42,6 +42,7 @@ function parseArgs(argv = []) {
     action: 'preview',
     packPath: 'yield.agent-pack.yaml',
     force: false,
+    requireLock: false,
     help: false,
   };
   const args = [...argv];
@@ -57,6 +58,7 @@ function parseArgs(argv = []) {
     else if (arg === '--write') parsed.action = 'write';
     else if (arg === '--verify') parsed.action = 'verify';
     else if (arg === '--force') parsed.force = true;
+    else if (arg === '--require-lock') parsed.requireLock = true;
     else if (arg === '--help' || arg === '-h') parsed.help = true;
     else throw new Error(`unknown pack option: ${arg}`);
   }
@@ -81,6 +83,7 @@ function runPack(projectRoot, argv = process.argv.slice(2), options = {}) {
     const compiled = compilePack(projectRoot, parsed.packPath, options);
     if (parsed.action === 'verify') {
       const verification = verifyInstalledFiles(projectRoot, compiled);
+      if (parsed.requireLock && !verification.checked) throw new Error('pack lock required but not checked');
       return { exitCode: 0, message: renderVerify(compiled, verification), files: compiled.files, pack: compiled.pack, verification };
     }
     if (parsed.action === 'preview') {
@@ -791,9 +794,9 @@ function assertNoSymlinkTraversal(resolvedRoot, resolvedTarget, label) {
 
 function usage() {
   return [
-    'Usage: yieldos-pack [preview|write|verify] [--pack yield.agent-pack.yaml] [--force]',
+    'Usage: yieldos-pack [preview|write|verify] [--pack yield.agent-pack.yaml] [--force] [--require-lock]',
     '',
-    'Default mode previews generated files. Use write or --write to create them.',
+    'Default mode previews generated files. Use write or --write to create them. Use verify --require-lock when CI or enterprise policy must fail unless active generated files are checked against the lock.',
   ].join('\n');
 }
 

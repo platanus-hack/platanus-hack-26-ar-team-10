@@ -51,17 +51,21 @@ function resolveRuntimeConfig(projectRoot = process.cwd(), options = {}) {
     }
   }
 
+  const overlayMinimumMode = normalizeMode(config.orgOverlay?.minimumMode);
   const envMode = normalizeMode(env.YIELDOS_MODE || env.YIELDOS_STRICTNESS);
   if (envMode) {
-    config.mode = envMode;
-    source = 'env';
+    if (overlayMinimumMode && MODE_RANK[envMode] < MODE_RANK[overlayMinimumMode]) {
+      config.mode = maxMode(config.mode, overlayMinimumMode);
+      warnings.push(`cannot lower ${overlayMinimumMode} mode from env: ${envMode}`);
+    } else {
+      config.mode = envMode;
+      source = 'env';
+    }
   } else if (env.YIELDOS_MODE || env.YIELDOS_STRICTNESS) {
     warnings.push(`unsupported mode from env: ${env.YIELDOS_MODE || env.YIELDOS_STRICTNESS}`);
   }
 
-  if (config.orgOverlay && config.orgOverlay.minimumMode) {
-    config.mode = maxMode(config.mode, config.orgOverlay.minimumMode);
-  }
+  if (overlayMinimumMode) config.mode = maxMode(config.mode, overlayMinimumMode);
 
   return { config, source, warnings };
 }

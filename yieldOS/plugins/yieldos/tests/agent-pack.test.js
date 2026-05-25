@@ -110,6 +110,42 @@ skills:
   assert.equal(result.message.includes('skill:not-approved is not approved'), true);
 });
 
+test('runPack verify --require-lock rejects a manifest without an active pack lock', () => {
+  const root = tmpProject();
+  copyFixture(root);
+
+  const result = agentPack.runPack(root, ['verify', '--require-lock', '--pack', 'yield.agent-pack.yaml']);
+
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.message.includes('pack lock required but not checked'), true);
+});
+
+test('runPack verify --require-lock passes after write generates active files and lock', () => {
+  const root = tmpProject();
+  copyFixture(root);
+
+  const written = agentPack.runPack(root, ['write', '--pack', 'yield.agent-pack.yaml']);
+  const result = agentPack.runPack(root, ['verify', '--require-lock', '--pack', 'yield.agent-pack.yaml']);
+
+  assert.equal(written.exitCode, 0);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.verification.checked, true);
+  assert.equal(result.message.includes('active files verified'), true);
+});
+
+test('runPack verify --require-lock rejects stale generated files', () => {
+  const root = tmpProject();
+  copyFixture(root);
+
+  const written = agentPack.runPack(root, ['write', '--pack', 'yield.agent-pack.yaml']);
+  fs.appendFileSync(path.join(root, 'AGENTS.md'), '\n# stale\n');
+  const result = agentPack.runPack(root, ['verify', '--require-lock', '--pack', 'yield.agent-pack.yaml']);
+
+  assert.equal(written.exitCode, 0);
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.message.includes('generated file hash mismatch: AGENTS.md'), true);
+});
+
 test('yieldos-pack writes human errors to stderr', () => {
   const root = tmpProject();
   const result = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'agent-pack-command.js'), 'unknown'], {
